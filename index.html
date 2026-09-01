@@ -1,0 +1,1013 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Timesheet Analyzer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0E0F11;
+    --surface:#16181B;
+    --surface-2:#1D2023;
+    --border:#2A2D31;
+    --text:#EDEDEE;
+    --text-dim:#9A9DA1;
+    --text-faint:#6B6E72;
+    --accent:#E7A33E;
+    --accent-strong:#F0B75C;
+    --accent-ink:#1C1204;
+    --danger:#E5646B;
+    --font-sans:'Manrope', system-ui, sans-serif;
+    --font-mono:'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    --radius:10px;
+  }
+
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+    font-family:var(--font-sans);
+    -webkit-font-smoothing:antialiased;
+    overflow:hidden;
+  }
+  button,input,textarea{font-family:inherit;}
+  ::selection{background:rgba(231,163,62,0.25);}
+
+  #app{
+    height:100vh;
+    display:flex;
+    flex-direction:column;
+  }
+
+  /* Top bar */
+  .topbar{
+    flex-shrink:0;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:14px 20px;
+    border-bottom:1px solid var(--border);
+  }
+  .brand{display:flex;align-items:center;gap:9px;}
+  .brand-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);flex-shrink:0;}
+  .brand-name{font-family:var(--font-mono);font-size:13.5px;font-weight:600;letter-spacing:-0.01em;color:var(--text);}
+  .topbar-right{display:flex;align-items:center;gap:14px;}
+  .hint{font-family:var(--font-mono);font-size:12px;color:var(--text-faint);}
+  .file-chip{display:none;align-items:center;gap:8px;font-size:13px;}
+  .file-chip.visible{display:flex;}
+  .file-name{color:var(--text-dim);font-family:var(--font-mono);font-size:12.5px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .file-reset{
+    background:none;border:none;color:var(--text-faint);cursor:pointer;
+    font-size:15px;line-height:1;padding:2px 4px;border-radius:4px;
+  }
+  .file-reset:hover{color:var(--danger);}
+
+  /* Views */
+  .view{flex:1;min-height:0;}
+  .view[hidden]{display:none;}
+
+  /* Upload view */
+  .upload-view{
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;height:100%;padding:32px 20px;
+  }
+  .headline{
+    font-size:clamp(26px,4vw,38px);font-weight:700;letter-spacing:-0.02em;
+    max-width:520px;line-height:1.18;margin:0;
+  }
+  .subhead{
+    color:var(--text-dim);max-width:420px;margin:14px 0 0;line-height:1.6;font-size:15px;
+  }
+  .upload-box{width:min(420px,90vw);margin-top:32px;}
+  .dropzone{
+    border:1px dashed var(--border);border-radius:12px;
+    padding:34px 20px;cursor:pointer;transition:border-color .15s, background .15s;
+  }
+  .dropzone:hover, .dropzone:focus-visible{border-color:var(--text-faint);}
+  .dropzone.dragover{border-color:var(--accent);background:rgba(231,163,62,0.06);}
+  .dropzone svg{color:var(--text-faint);}
+  .dropzone-title{margin:12px 0 2px;font-size:14.5px;font-weight:600;}
+  .dropzone-sub{margin:0;font-size:12.5px;color:var(--text-faint);}
+  .upload-secondary{
+    display:flex;align-items:center;justify-content:center;gap:12px;
+    margin-top:16px;font-size:13px;
+  }
+  .link-btn{
+    background:none;border:none;color:var(--text-dim);cursor:pointer;
+    font-size:13px;font-family:var(--font-sans);padding:2px 0;
+  }
+  .link-btn:hover{color:var(--text);text-decoration:underline;text-underline-offset:3px;}
+  .sep{width:1px;height:12px;background:var(--border);}
+  .upload-error{
+    margin-top:14px;font-size:13px;color:var(--danger);max-width:380px;display:none;
+  }
+  .upload-error.visible{display:block;}
+
+  .paste-panel{width:min(420px,90vw);margin-top:32px;display:none;text-align:left;}
+  .paste-panel.visible{display:block;}
+  .paste-panel textarea{
+    width:100%;min-height:120px;resize:vertical;background:var(--surface);
+    border:1px solid var(--border);border-radius:var(--radius);color:var(--text);
+    padding:12px 14px;font-family:var(--font-mono);font-size:13px;line-height:1.5;
+  }
+  .paste-panel textarea:focus{outline:none;border-color:var(--accent);}
+  .paste-actions{display:flex;justify-content:space-between;align-items:center;margin-top:10px;}
+  .primary-btn{
+    background:var(--accent);color:var(--accent-ink);border:none;border-radius:var(--radius);
+    padding:9px 16px;font-weight:600;font-size:13.5px;cursor:pointer;
+  }
+  .primary-btn:hover{background:var(--accent-strong);}
+
+  #fileInput{display:none;}
+
+  /* Chat view */
+  .chat-view{display:flex;flex-direction:column;height:100%;}
+  .stat-strip{
+    flex-shrink:0;padding:10px 20px;border-bottom:1px solid var(--border);
+    font-size:13px;color:var(--text-dim);
+  }
+  .chat-log{
+    flex:1;min-height:0;overflow-y:auto;padding:22px 20px;
+    display:flex;flex-direction:column;gap:20px;
+  }
+  .chat-log::-webkit-scrollbar{width:8px;}
+  .chat-log::-webkit-scrollbar-thumb{background:var(--surface-2);border-radius:4px;}
+  .chat-log::-webkit-scrollbar-track{background:transparent;}
+
+  .msg{display:flex;gap:14px;align-items:flex-start;max-width:640px;}
+  .msg .who{
+    flex-shrink:0;width:62px;font-family:var(--font-mono);font-size:12px;
+    color:var(--text-faint);padding-top:2px;
+  }
+  .msg.user .who{color:var(--text-dim);}
+  .msg .content{flex:1;min-width:0;font-size:14.5px;line-height:1.65;color:var(--text);}
+  .msg .content p{margin:0 0 8px;}
+  .msg .content p:last-child{margin-bottom:0;}
+  .msg.user .content{font-family:var(--font-mono);font-size:13.5px;color:var(--text);}
+  .msg .content code{
+    background:var(--surface-2);color:var(--accent);padding:1px 6px;border-radius:4px;
+    font-family:var(--font-mono);font-size:0.9em;
+  }
+
+  .breakdown{margin-top:8px;display:flex;flex-direction:column;gap:10px;}
+  .breakdown-row{display:flex;justify-content:space-between;align-items:baseline;font-size:13.5px;gap:12px;}
+  .b-label{color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .b-value{font-family:var(--font-mono);color:var(--text-dim);flex-shrink:0;font-variant-numeric:tabular-nums;}
+  .bar-track{height:5px;background:var(--surface-2);border-radius:3px;overflow:hidden;margin-top:5px;}
+  .bar-fill{height:100%;border-radius:3px;}
+  .more-note{margin-top:8px;font-size:12.5px;color:var(--text-faint);}
+
+  .help-list{display:flex;flex-direction:column;gap:8px;margin-top:6px;}
+  .help-row{display:flex;gap:14px;font-size:13.5px;line-height:1.55;}
+  .help-row .cmd{
+    font-family:var(--font-mono);color:var(--accent);font-weight:600;
+    min-width:82px;flex-shrink:0;
+  }
+  .help-row .desc{color:var(--text-dim);}
+
+  .dots{display:inline-flex;gap:4px;align-items:center;height:14px;}
+  .dots span{
+    width:5px;height:5px;border-radius:50%;background:var(--text-faint);
+    animation:pulse 1s infinite ease-in-out;
+  }
+  .dots span:nth-child(2){animation-delay:.15s;}
+  .dots span:nth-child(3){animation-delay:.3s;}
+  @keyframes pulse{0%,80%,100%{opacity:.25;}40%{opacity:1;}}
+
+  @keyframes viewIn{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:none;}}
+  .chat-view.animate-in{animation:viewIn .32s ease-out;}
+
+  @media (prefers-reduced-motion: reduce){
+    .chat-view.animate-in{animation:none;}
+    .dots span{animation:none;opacity:1;}
+  }
+
+  /* Composer */
+  .composer-wrap{flex-shrink:0;border-top:1px solid var(--border);padding:14px 20px 18px;position:relative;}
+  .palette{
+    position:absolute;left:20px;right:20px;bottom:100%;margin-bottom:8px;
+    background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+    overflow:hidden;box-shadow:0 10px 28px rgba(0,0,0,0.4);display:none;
+  }
+  .palette.visible{display:block;}
+  .palette-item{
+    display:flex;justify-content:space-between;gap:14px;padding:10px 14px;
+    cursor:pointer;font-size:13.5px;
+  }
+  .palette-item .cmd{font-family:var(--font-mono);color:var(--accent);font-weight:600;flex-shrink:0;}
+  .palette-item .desc{color:var(--text-dim);text-align:right;}
+  .palette-item.active{background:var(--surface-2);}
+
+  .quick-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;}
+  .chip{
+    background:none;border:1px solid var(--border);color:var(--text-dim);
+    font-family:var(--font-mono);font-size:12.5px;padding:5px 11px;border-radius:999px;
+    cursor:pointer;transition:border-color .12s, color .12s;
+  }
+  .chip:hover{border-color:var(--accent);color:var(--text);}
+
+  .composer-form{display:flex;gap:10px;align-items:center;}
+  .composer-input{
+    flex:1;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+    padding:12px 14px;font-family:var(--font-mono);font-size:14px;color:var(--text);
+    outline:none;transition:border-color .12s, box-shadow .12s;
+  }
+  .composer-input::placeholder{color:var(--text-faint);}
+  .composer-input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(231,163,62,0.14);}
+  .send-btn{
+    background:var(--accent);color:var(--accent-ink);border:none;border-radius:var(--radius);
+    padding:0 16px;height:44px;font-weight:600;font-size:13.5px;cursor:pointer;
+    display:flex;align-items:center;gap:7px;flex-shrink:0;
+  }
+  .send-btn:hover{background:var(--accent-strong);}
+  .send-btn svg{width:15px;height:15px;}
+
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+
+  @media (max-width:560px){
+    .topbar{padding:12px 16px;}
+    .hint{display:none;}
+    .file-name{max-width:120px;}
+    .chat-log{padding:18px 16px;}
+    .composer-wrap{padding:12px 16px 16px;}
+    .palette{left:16px;right:16px;}
+    .msg .who{width:50px;}
+    .stat-strip{padding:10px 16px;}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-dot" aria-hidden="true"></span>
+      <span class="brand-name">Timesheet Analyzer</span>
+    </div>
+    <div class="topbar-right">
+      <span class="hint" id="topHint">type / for commands</span>
+      <div class="file-chip" id="fileChip">
+        <span class="file-name" id="fileName"></span>
+        <button class="file-reset" id="fileReset" aria-label="Remove file and start over" title="Start over">×</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="view upload-view" id="uploadView">
+    <h1 class="headline">Turn tracked time into answers.</h1>
+    <p class="subhead">Upload a timesheet and ask questions about it with slash commands — no dashboards to build, no filters to configure.</p>
+
+    <div class="upload-box" id="uploadBox">
+      <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Upload a timesheet CSV file">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>
+        </svg>
+        <p class="dropzone-title">Drop a CSV here, or click to browse</p>
+        <p class="dropzone-sub">Needs a header row and a column of hours</p>
+      </div>
+      <div class="upload-secondary">
+        <button class="link-btn" id="pasteToggle">Paste rows instead</button>
+        <span class="sep" aria-hidden="true"></span>
+        <button class="link-btn" id="sampleBtn">Try sample data</button>
+      </div>
+      <p class="upload-error" id="uploadError"></p>
+    </div>
+
+    <div class="paste-panel" id="pastePanel">
+      <textarea id="pasteArea" placeholder="Date,Person,Project,Task,Hours&#10;2026-08-03,Ana Petrović,RavenStack Onboarding,Design,3.5"></textarea>
+      <div class="paste-actions">
+        <button class="link-btn" id="pasteBack" style="padding-left:0;">Back to upload</button>
+        <button class="primary-btn" id="pasteAnalyze">Analyze data</button>
+      </div>
+    </div>
+
+    <input type="file" id="fileInput" accept=".csv,.tsv,.txt,text/csv,text/plain">
+  </main>
+
+  <main class="view chat-view" id="chatView" hidden>
+    <div class="stat-strip" id="statStrip"></div>
+    <div class="chat-log" id="chatLog" aria-live="polite"></div>
+
+    <div class="composer-wrap">
+      <div class="palette" id="palette"></div>
+      <div class="quick-chips">
+        <button class="chip" data-value="/summarize" data-auto="true">/summarize</button>
+        <button class="chip" data-value="/ask " data-auto="false">/ask</button>
+        <button class="chip" data-value="/help" data-auto="true">/help</button>
+      </div>
+      <form class="composer-form" id="composerForm">
+        <input class="composer-input" id="composerInput" type="text" autocomplete="off"
+               placeholder="Type / for commands, or ask a question">
+        <button type="submit" class="send-btn">
+          Send
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7Z"/>
+          </svg>
+        </button>
+      </form>
+    </div>
+  </main>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  var CHART_COLORS = ['#E7A33E','#6C90BE','#7FA687','#C97B5B','#9A87C9','#5FB0B7'];
+
+  var COMMANDS = [
+    {cmd:'summarize', desc:'Break down hours by project, person, task, or week', example:'/summarize by person'},
+    {cmd:'ask', desc:'Ask a question about the data in plain language', example:'/ask who logged the most hours'},
+    {cmd:'help', desc:'See what this tool can do', example:'/help'},
+    {cmd:'clear', desc:'Clear this conversation', example:'/clear'}
+  ];
+
+  var SAMPLE_CSV = "Date,Person,Project,Task,Hours\n" +
+"2026-08-03,Ana Petrović,RavenStack Onboarding,Design,3.5\n" +
+"2026-08-03,Marko Ilić,RavenStack Mobile App,Development,6\n" +
+"2026-08-03,Jelena Radić,Design System,Design,4\n" +
+"2026-08-03,Novak Popović,Client Website Redesign,Development,5\n" +
+"2026-08-03,Petra Jovanović,RavenStack Onboarding,QA Testing,2.5\n" +
+"2026-08-04,Ana Petrović,RavenStack Onboarding,Meetings,1\n" +
+"2026-08-04,Marko Ilić,RavenStack Mobile App,Development,7\n" +
+"2026-08-04,Igor Stanković,Design System,Code Review,3\n" +
+"2026-08-04,Novak Popović,Client Website Redesign,Development,6.5\n" +
+"2026-08-04,Jelena Radić,RavenStack Mobile App,Design,4.5\n" +
+"2026-08-05,Ana Petrović,RavenStack Onboarding,Development,5\n" +
+"2026-08-05,Petra Jovanović,RavenStack Onboarding,QA Testing,4\n" +
+"2026-08-05,Marko Ilić,Design System,Development,2\n" +
+"2026-08-05,Igor Stanković,RavenStack Mobile App,Code Review,3.5\n" +
+"2026-08-05,Novak Popović,Client Website Redesign,Meetings,1.5\n" +
+"2026-08-06,Jelena Radić,Design System,Design,6\n" +
+"2026-08-06,Ana Petrović,RavenStack Onboarding,Design,4\n" +
+"2026-08-06,Marko Ilić,RavenStack Mobile App,Development,7.5\n" +
+"2026-08-06,Petra Jovanović,Client Website Redesign,QA Testing,3\n" +
+"2026-08-07,Novak Popović,Client Website Redesign,Development,5.5\n" +
+"2026-08-07,Igor Stanković,RavenStack Mobile App,Research,2\n" +
+"2026-08-07,Ana Petrović,RavenStack Onboarding,Meetings,1\n" +
+"2026-08-07,Jelena Radić,Design System,Design,3\n" +
+"2026-08-10,Marko Ilić,RavenStack Mobile App,Development,8\n" +
+"2026-08-10,Ana Petrović,RavenStack Onboarding,Development,4.5\n" +
+"2026-08-10,Petra Jovanović,RavenStack Onboarding,QA Testing,3.5\n" +
+"2026-08-10,Novak Popović,Client Website Redesign,Development,6\n" +
+"2026-08-11,Jelena Radić,Design System,Design,5\n" +
+"2026-08-11,Igor Stanković,RavenStack Mobile App,Code Review,4\n" +
+"2026-08-11,Ana Petrović,RavenStack Onboarding,Design,3\n" +
+"2026-08-11,Marko Ilić,RavenStack Mobile App,Development,6.5\n" +
+"2026-08-12,Novak Popović,Client Website Redesign,Meetings,2\n" +
+"2026-08-12,Petra Jovanović,Client Website Redesign,QA Testing,5\n" +
+"2026-08-12,Jelena Radić,RavenStack Mobile App,Design,4\n" +
+"2026-08-12,Igor Stanković,Design System,Code Review,3.5\n" +
+"2026-08-13,Ana Petrović,RavenStack Onboarding,Development,6\n" +
+"2026-08-13,Marko Ilić,RavenStack Mobile App,Development,7\n" +
+"2026-08-13,Novak Popović,Client Website Redesign,Development,5\n" +
+"2026-08-14,Petra Jovanović,RavenStack Onboarding,QA Testing,4.5\n" +
+"2026-08-14,Jelena Radić,Design System,Research,2.5\n" +
+"2026-08-14,Igor Stanković,RavenStack Mobile App,Development,6\n" +
+"2026-08-17,Ana Petrović,RavenStack Onboarding,Meetings,1.5\n" +
+"2026-08-17,Marko Ilić,RavenStack Mobile App,Development,7\n" +
+"2026-08-17,Novak Popović,Client Website Redesign,Development,6.5\n" +
+"2026-08-18,Petra Jovanović,RavenStack Onboarding,QA Testing,3\n" +
+"2026-08-18,Jelena Radić,Design System,Design,5.5\n" +
+"2026-08-18,Igor Stanković,RavenStack Mobile App,Code Review,4\n" +
+"2026-08-19,Ana Petrović,RavenStack Onboarding,Development,5.5\n" +
+"2026-08-19,Marko Ilić,Design System,Development,3\n" +
+"2026-08-19,Novak Popović,Client Website Redesign,QA Testing,2\n" +
+"2026-08-20,Jelena Radić,RavenStack Mobile App,Design,4.5\n" +
+"2026-08-20,Petra Jovanović,Client Website Redesign,Meetings,1\n" +
+"2026-08-20,Igor Stanković,RavenStack Onboarding,Research,2.5\n" +
+"2026-08-21,Ana Petrović,RavenStack Onboarding,Design,3\n" +
+"2026-08-21,Marko Ilić,RavenStack Mobile App,Development,6\n" +
+"2026-08-21,Novak Popović,Client Website Redesign,Development,4.5\n";
+
+  var state = { data: null, filename: null };
+
+  // ---------- DOM refs ----------
+  var uploadView = document.getElementById('uploadView');
+  var chatView = document.getElementById('chatView');
+  var dropzone = document.getElementById('dropzone');
+  var fileInput = document.getElementById('fileInput');
+  var uploadError = document.getElementById('uploadError');
+  var pasteToggle = document.getElementById('pasteToggle');
+  var pastePanel = document.getElementById('pastePanel');
+  var uploadBox = document.getElementById('uploadBox');
+  var pasteArea = document.getElementById('pasteArea');
+  var pasteBack = document.getElementById('pasteBack');
+  var pasteAnalyze = document.getElementById('pasteAnalyze');
+  var sampleBtn = document.getElementById('sampleBtn');
+  var fileChip = document.getElementById('fileChip');
+  var fileNameEl = document.getElementById('fileName');
+  var fileReset = document.getElementById('fileReset');
+  var statStrip = document.getElementById('statStrip');
+  var chatLog = document.getElementById('chatLog');
+  var palette = document.getElementById('palette');
+  var composerForm = document.getElementById('composerForm');
+  var composerInput = document.getElementById('composerInput');
+  var chips = document.querySelectorAll('.chip');
+
+  var paletteMatches = [];
+  var paletteIndex = -1;
+
+  // ---------- CSV parsing ----------
+  function parseCSV(text, delim){
+    var rows = [], field = '', row = [], inQuotes = false, i = 0;
+    function pushField(){ row.push(field); field = ''; }
+    function pushRow(){ rows.push(row); row = []; }
+    while(i < text.length){
+      var c = text[i];
+      if(inQuotes){
+        if(c === '"'){
+          if(text[i+1] === '"'){ field += '"'; i += 2; continue; }
+          inQuotes = false; i++; continue;
+        }
+        field += c; i++; continue;
+      } else {
+        if(c === '"'){ inQuotes = true; i++; continue; }
+        if(c === delim){ pushField(); i++; continue; }
+        if(c === '\r'){ i++; continue; }
+        if(c === '\n'){ pushField(); pushRow(); i++; continue; }
+        field += c; i++; continue;
+      }
+    }
+    if(field.length || row.length){ pushField(); pushRow(); }
+    return rows.filter(function(r){ return r.length > 1 || (r.length === 1 && r[0].trim() !== ''); });
+  }
+
+  function detectDelimiter(text){
+    var firstLine = text.split(/\r?\n/)[0] || '';
+    var commas = (firstLine.match(/,/g) || []).length;
+    var tabs = (firstLine.match(/\t/g) || []).length;
+    return tabs > commas ? '\t' : ',';
+  }
+
+  function findCol(header, aliases){
+    for(var a = 0; a < aliases.length; a++){
+      var idx = header.findIndex(function(h){ return h === aliases[a] || h.indexOf(aliases[a]) !== -1; });
+      if(idx !== -1) return idx;
+    }
+    return -1;
+  }
+
+  function parseHours(raw){
+    if(raw == null) return null;
+    raw = raw.trim();
+    if(raw === '') return null;
+    if(raw.indexOf(':') !== -1){
+      var parts = raw.split(':');
+      var h = parseFloat(parts[0]);
+      var m = parseFloat(parts[1]);
+      if(isNaN(h)) return null;
+      return h + (isNaN(m) ? 0 : m) / 60;
+    }
+    var n = parseFloat(raw.replace(',', '.'));
+    return isNaN(n) ? null : n;
+  }
+
+  function parseDateSafe(raw){
+    if(!raw) return null;
+    var d = new Date(raw.trim());
+    return isNaN(d.getTime()) ? null : d;
+  }
+
+  function buildDataset(rows){
+    if(!rows.length) return emptyDataset();
+    var header = rows[0].map(function(h){ return h.trim().toLowerCase(); });
+    var idx = {
+      date: findCol(header, ['date','day','work date','entry date']),
+      person: findCol(header, ['person','user','member','name','employee','assignee','team member','who']),
+      project: findCol(header, ['project','client','project name']),
+      task: findCol(header, ['task','activity','description','task name']),
+      hours: findCol(header, ['hours','duration','time spent','hrs','time'])
+    };
+    var entries = [];
+    for(var r = 1; r < rows.length; r++){
+      var row = rows[r];
+      if(!row || row.every(function(c){ return c.trim() === ''; })) continue;
+      var hoursRaw = idx.hours > -1 ? row[idx.hours] : null;
+      var hours = parseHours(hoursRaw);
+      if(hours == null) continue;
+      entries.push({
+        date: idx.date > -1 ? parseDateSafe(row[idx.date]) : null,
+        person: idx.person > -1 ? (row[idx.person] || '').trim() || null : null,
+        project: idx.project > -1 ? (row[idx.project] || '').trim() || null : null,
+        task: idx.task > -1 ? (row[idx.task] || '').trim() || null : null,
+        hours: hours
+      });
+    }
+    var people = unique(entries.map(function(e){ return e.person; }));
+    var projects = unique(entries.map(function(e){ return e.project; }));
+    var tasks = unique(entries.map(function(e){ return e.task; }));
+    return {
+      entries: entries,
+      people: people,
+      projects: projects,
+      tasks: tasks,
+      hasDate: entries.some(function(e){ return e.date; })
+    };
+  }
+
+  function emptyDataset(){
+    return { entries: [], people: [], projects: [], tasks: [], hasDate: false };
+  }
+
+  function unique(arr){
+    var seen = {}, out = [];
+    arr.forEach(function(v){
+      if(v && !seen[v]){ seen[v] = true; out.push(v); }
+    });
+    return out.sort();
+  }
+
+  // ---------- Aggregation ----------
+  function fmtHours(n){
+    var r = Math.round(n * 10) / 10;
+    return (r % 1 === 0 ? r.toFixed(0) : r.toFixed(1)) + 'h';
+  }
+
+  function fmtDate(d){
+    return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  }
+
+  function weekLabel(date){
+    var d = new Date(date);
+    var day = (d.getDay() + 6) % 7;
+    d.setDate(d.getDate() - day);
+    return fmtDate(d);
+  }
+
+  function dateRangeSentence(){
+    if(!state.data.hasDate) return '';
+    var dates = state.data.entries.filter(function(e){ return e.date; }).map(function(e){ return e.date.getTime(); });
+    if(!dates.length) return '';
+    var min = new Date(Math.min.apply(null, dates));
+    var max = new Date(Math.max.apply(null, dates));
+    return ', ' + fmtDate(min) + ' – ' + fmtDate(max);
+  }
+
+  function groupSum(entries, field){
+    var map = {};
+    var order = [];
+    entries.forEach(function(e){
+      var key;
+      if(field === 'week') key = e.date ? weekLabel(e.date) : null;
+      else if(field === 'day') key = e.date ? fmtDate(e.date) : null;
+      else key = e[field];
+      if(!key) return;
+      if(!(key in map)){ map[key] = 0; order.push(key); }
+      map[key] += e.hours;
+    });
+    return order.map(function(k){ return [k, map[k]]; }).sort(function(a,b){ return b[1] - a[1]; });
+  }
+
+  function escapeHTML(s){
+    return String(s).replace(/[&<>"']/g, function(c){
+      return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c];
+    });
+  }
+
+  function findEntity(q, list){
+    var found = list.find(function(name){ return name && q.indexOf(name.toLowerCase()) !== -1; });
+    if(found) return found;
+    return list.find(function(name){
+      if(!name) return false;
+      var tokens = name.toLowerCase().split(' ').filter(function(t){ return t.length >= 3; });
+      return tokens.some(function(t){ return q.indexOf(t) !== -1; });
+    });
+  }
+
+  // ---------- Responses ----------
+  function helpResponse(){
+    var rows = COMMANDS.map(function(c){
+      return '<div class="help-row"><span class="cmd">/' + c.cmd + '</span><span class="desc">' +
+        escapeHTML(c.desc) + ' — try <code>' + escapeHTML(c.example) + '</code></span></div>';
+    }).join('');
+    return { html: '<p>Here\'s what I can do:</p><div class="help-list">' + rows + '</div>' };
+  }
+
+  function summarizeResponse(argStr){
+    var entries = state.data.entries, hasDate = state.data.hasDate;
+    var lower = (argStr || '').toLowerCase();
+    var field = 'project';
+    if(/person|people|member|who/.test(lower)) field = 'person';
+    else if(/week/.test(lower)) field = 'week';
+    else if(/task|activity/.test(lower)) field = 'task';
+
+    if(field === 'week' && !hasDate){
+      return { html: 'This data doesn\'t include dates, so I can\'t break it down by week. Try <code>/summarize by person</code> instead.' };
+    }
+
+    var groups = groupSum(entries, field);
+    if(!groups.length){
+      var fallback = field === 'project' ? 'person' : 'project';
+      groups = groupSum(entries, fallback);
+      field = fallback;
+    }
+    if(!groups.length){
+      return { html: 'There isn\'t enough structure in this data to break it down. Try <code>/ask</code> with a specific question instead.' };
+    }
+
+    var total = entries.reduce(function(s,e){ return s + e.hours; }, 0);
+    var max = groups[0][1];
+    var top = groups.slice(0, 6);
+    var rest = groups.length - top.length;
+
+    var rowsHtml = top.map(function(g, i){
+      var pct = Math.max(4, Math.round((g[1] / max) * 100));
+      var color = CHART_COLORS[i % CHART_COLORS.length];
+      return '<div class="breakdown-row"><span class="b-label">' + escapeHTML(g[0]) +
+        '</span><span class="b-value">' + fmtHours(g[1]) + '</span></div>' +
+        '<div class="bar-track"><div class="bar-fill" style="width:' + pct + '%;background:' + color + '"></div></div>';
+    }).join('');
+
+    var fieldLabel = { project: 'project', person: 'person', task: 'task', week: 'week' }[field];
+    var header = fmtHours(total) + ' across ' + entries.length + ' entries' + dateRangeSentence() + ', by ' + fieldLabel + '.';
+    var moreNote = rest > 0 ? '<p class="more-note">+' + rest + ' more not shown</p>' : '';
+    return { html: '<p>' + header + '</p><div class="breakdown">' + rowsHtml + '</div>' + moreNote };
+  }
+
+  function askResponse(qRaw){
+    var q = qRaw.toLowerCase();
+    var data = state.data;
+    var entries = data.entries;
+    if(!entries.length) return { html: 'There\'s no data loaded yet.' };
+
+    var person = findEntity(q, data.people);
+    var project = findEntity(q, data.projects);
+
+    if(person){
+      var pRows = entries.filter(function(e){ return e.person === person; });
+      var pHours = pRows.reduce(function(s,e){ return s + e.hours; }, 0);
+      var pTop = groupSum(pRows, 'project')[0];
+      var pExtra = pTop ? ' Most of that was on ' + escapeHTML(pTop[0]) + '.' : '';
+      return { html: escapeHTML(person) + ' logged ' + fmtHours(pHours) + ' across ' + pRows.length +
+        (pRows.length === 1 ? ' entry' : ' entries') + '.' + pExtra };
+    }
+
+    if(project){
+      var jRows = entries.filter(function(e){ return e.project === project; });
+      var jHours = jRows.reduce(function(s,e){ return s + e.hours; }, 0);
+      var jTop = groupSum(jRows, 'person')[0];
+      var jExtra = jTop ? ' ' + escapeHTML(jTop[0]) + ' logged the most time on it.' : '';
+      return { html: escapeHTML(project) + ' has ' + fmtHours(jHours) + ' logged across ' + jRows.length +
+        (jRows.length === 1 ? ' entry' : ' entries') + '.' + jExtra };
+    }
+
+    if(/who.*(most|top)|most hours|top person/.test(q)){
+      var gp = groupSum(entries, 'person')[0];
+      if(gp) return { html: escapeHTML(gp[0]) + ' logged the most time — ' + fmtHours(gp[1]) + '.' };
+    }
+
+    if(/(top|most|biggest).*project|which project/.test(q)){
+      var gj = groupSum(entries, 'project')[0];
+      if(gj) return { html: escapeHTML(gj[0]) + ' has the most time logged — ' + fmtHours(gj[1]) + '.' };
+    }
+
+    if(/average/.test(q)){
+      var total = entries.reduce(function(s,e){ return s + e.hours; }, 0);
+      if(/person/.test(q) && data.people.length){
+        return { html: 'On average, each person logged ' + fmtHours(total / data.people.length) + '.' };
+      }
+      if(/day/.test(q) && data.hasDate){
+        var days = {};
+        entries.forEach(function(e){ if(e.date) days[e.date.toDateString()] = true; });
+        var dayCount = Object.keys(days).length;
+        if(dayCount) return { html: 'On average, ' + fmtHours(total / dayCount) + ' was logged per day.' };
+      }
+      return { html: 'On average, each entry logged ' + fmtHours(total / entries.length) + '.' };
+    }
+
+    if(/total|how many hours/.test(q)){
+      var t = entries.reduce(function(s,e){ return s + e.hours; }, 0);
+      return { html: fmtHours(t) + ' logged in total' + dateRangeSentence() + '.' };
+    }
+
+    if(/how many (entries|rows|logs)/.test(q)){
+      return { html: entries.length + (entries.length === 1 ? ' entry' : ' entries') + ' in this file.' };
+    }
+
+    if(/busiest (day|date)/.test(q)){
+      if(!data.hasDate) return { html: 'This data doesn\'t include dates, so I can\'t tell you the busiest day.' };
+      var gd = groupSum(entries, 'day')[0];
+      if(gd) return { html: 'The busiest day was ' + gd[0] + ', with ' + fmtHours(gd[1]) + ' logged.' };
+    }
+
+    if(/busiest week/.test(q)){
+      if(!data.hasDate) return { html: 'This data doesn\'t include dates, so I can\'t tell you the busiest week.' };
+      var gw = groupSum(entries, 'week')[0];
+      if(gw) return { html: 'The week starting ' + gw[0] + ' was the busiest, with ' + fmtHours(gw[1]) + ' logged.' };
+    }
+
+    var suggestions = [].concat(data.projects.slice(0, 2), data.people.slice(0, 2)).filter(Boolean);
+    var suggestText = suggestions.length
+      ? ' You could ask about "' + escapeHTML(suggestions[0]) + '"' + (suggestions[1] ? ' or "' + escapeHTML(suggestions[1]) + '"' : '') + ', or run <code>/summarize</code> for the full picture.'
+      : ' Try <code>/summarize</code> for the full picture.';
+    return { html: 'I couldn\'t match that to the data.' + suggestText };
+  }
+
+  function processInput(text){
+    if(text.charAt(0) === '/'){
+      var stripped = text.slice(1);
+      var spaceIdx = stripped.indexOf(' ');
+      var cmd = (spaceIdx === -1 ? stripped : stripped.slice(0, spaceIdx)).toLowerCase();
+      var argStr = spaceIdx === -1 ? '' : stripped.slice(spaceIdx + 1).trim();
+      switch(cmd){
+        case 'help': return helpResponse();
+        case 'summarize':
+        case 'summary': return summarizeResponse(argStr);
+        case 'ask':
+          if(!argStr) return { html: 'Ask me something about the data — for example, <code>/ask who logged the most hours</code>.' };
+          return askResponse(argStr);
+        default:
+          return { html: 'Unknown command /' + escapeHTML(cmd) + '. Try <code>/help</code> to see what\'s available.' };
+      }
+    }
+    return askResponse(text);
+  }
+
+  // ---------- Chat rendering ----------
+  function appendMessage(role, content, opts){
+    opts = opts || {};
+    var row = document.createElement('div');
+    row.className = 'msg ' + role;
+    var who = document.createElement('div');
+    who.className = 'who';
+    who.textContent = role === 'user' ? 'you' : 'assistant';
+    var body = document.createElement('div');
+    body.className = 'content';
+    if(opts.isHTML) body.innerHTML = content; else body.textContent = content;
+    row.appendChild(who);
+    row.appendChild(body);
+    chatLog.appendChild(row);
+    chatLog.scrollTop = chatLog.scrollHeight;
+    return row;
+  }
+
+  function showThinking(){
+    var row = document.createElement('div');
+    row.className = 'msg assistant';
+    row.id = 'thinkingRow';
+    var who = document.createElement('div');
+    who.className = 'who';
+    who.textContent = 'assistant';
+    var body = document.createElement('div');
+    body.className = 'content';
+    body.innerHTML = '<span class="dots" aria-hidden="true"><span></span><span></span><span></span></span>';
+    row.appendChild(who);
+    row.appendChild(body);
+    chatLog.appendChild(row);
+    chatLog.scrollTop = chatLog.scrollHeight;
+  }
+
+  function removeThinking(){
+    var r = document.getElementById('thinkingRow');
+    if(r) r.remove();
+  }
+
+  function doClear(){
+    chatLog.innerHTML = '';
+    appendMessage('assistant', 'Cleared. Ask me something, or try /summarize.', { isHTML: false });
+  }
+
+  function handleSend(rawText){
+    var text = rawText.trim();
+    if(!text) return;
+    if(text.toLowerCase() === '/clear'){
+      appendMessage('user', text, { isHTML: false });
+      composerInput.value = '';
+      hidePalette();
+      doClear();
+      return;
+    }
+    appendMessage('user', text, { isHTML: false });
+    composerInput.value = '';
+    hidePalette();
+    showThinking();
+    setTimeout(function(){
+      removeThinking();
+      var resp = processInput(text);
+      appendMessage('assistant', resp.html, { isHTML: true });
+    }, 400 + Math.random() * 300);
+  }
+
+  // ---------- View switching ----------
+  function renderStatStrip(){
+    var d = state.data;
+    var entries = d.entries;
+    var total = entries.reduce(function(s,e){ return s + e.hours; }, 0);
+    var parts = [fmtHours(total) + ' logged across ' + entries.length + (entries.length === 1 ? ' entry' : ' entries')];
+    if(d.people.length) parts.push(d.people.length + (d.people.length === 1 ? ' person' : ' people'));
+    if(d.projects.length) parts.push(d.projects.length + (d.projects.length === 1 ? ' project' : ' projects'));
+    var text = parts.join(', ') + dateRangeSentence();
+    statStrip.textContent = text;
+  }
+
+  function goToChatView(dataset, filename){
+    state.data = dataset;
+    state.filename = filename;
+    chatLog.innerHTML = '';
+    renderStatStrip();
+    fileNameEl.textContent = filename;
+    fileChip.classList.add('visible');
+    uploadView.hidden = true;
+    chatView.hidden = false;
+    chatView.classList.remove('animate-in');
+    void chatView.offsetWidth;
+    chatView.classList.add('animate-in');
+
+    var intro = 'Loaded ' + dataset.entries.length + ' entries from ' + escapeHTML(filename) + '. ';
+    if(dataset.hasDate) intro += 'Covers ' + dateRangeSentence().replace(/^, /, '') + '. ';
+    intro += 'Try <code>/summarize</code>, ask a question, or type <code>/help</code> to see everything I can do.';
+    appendMessage('assistant', intro, { isHTML: true });
+    composerInput.focus();
+  }
+
+  function resetToUpload(){
+    state.data = null;
+    state.filename = null;
+    chatView.hidden = true;
+    uploadView.hidden = false;
+    fileChip.classList.remove('visible');
+    chatLog.innerHTML = '';
+    fileInput.value = '';
+    pasteArea.value = '';
+    pastePanel.classList.remove('visible');
+    uploadBox.style.display = '';
+    clearUploadError();
+  }
+
+  function showUploadError(msg){
+    uploadError.textContent = msg;
+    uploadError.classList.add('visible');
+  }
+  function clearUploadError(){
+    uploadError.textContent = '';
+    uploadError.classList.remove('visible');
+  }
+
+  // ---------- Upload interactions ----------
+  function handleFile(file){
+    var reader = new FileReader();
+    reader.onload = function(){
+      var text = String(reader.result || '');
+      var rows = parseCSV(text, detectDelimiter(text));
+      var dataset = buildDataset(rows);
+      if(!dataset.entries.length){
+        showUploadError('Couldn\'t find any usable rows in that file. Make sure it has a header row and a column with hours.');
+        return;
+      }
+      clearUploadError();
+      goToChatView(dataset, file.name);
+    };
+    reader.onerror = function(){
+      showUploadError('Couldn\'t read that file. Try again, or paste the rows instead.');
+    };
+    reader.readAsText(file);
+  }
+
+  dropzone.addEventListener('click', function(){ fileInput.click(); });
+  dropzone.addEventListener('keydown', function(e){
+    if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); fileInput.click(); }
+  });
+  ['dragenter','dragover'].forEach(function(evt){
+    dropzone.addEventListener(evt, function(e){ e.preventDefault(); dropzone.classList.add('dragover'); });
+  });
+  ['dragleave','drop'].forEach(function(evt){
+    dropzone.addEventListener(evt, function(e){ e.preventDefault(); dropzone.classList.remove('dragover'); });
+  });
+  dropzone.addEventListener('drop', function(e){
+    var file = e.dataTransfer.files && e.dataTransfer.files[0];
+    if(file) handleFile(file);
+  });
+  fileInput.addEventListener('change', function(e){
+    var file = e.target.files && e.target.files[0];
+    if(file) handleFile(file);
+  });
+
+  pasteToggle.addEventListener('click', function(){
+    uploadBox.style.display = 'none';
+    pastePanel.classList.add('visible');
+    pasteArea.focus();
+  });
+  pasteBack.addEventListener('click', function(){
+    pastePanel.classList.remove('visible');
+    uploadBox.style.display = '';
+    clearUploadError();
+  });
+  pasteAnalyze.addEventListener('click', function(){
+    var txt = pasteArea.value;
+    if(!txt.trim()){
+      showUploadError('Paste some rows first — include a header row with a column for hours.');
+      return;
+    }
+    var rows = parseCSV(txt, detectDelimiter(txt));
+    var dataset = buildDataset(rows);
+    if(!dataset.entries.length){
+      showUploadError('Couldn\'t find any usable rows in that. Make sure there\'s a header row and a column with hours.');
+      return;
+    }
+    clearUploadError();
+    goToChatView(dataset, 'pasted-data');
+  });
+
+  sampleBtn.addEventListener('click', function(){
+    var rows = parseCSV(SAMPLE_CSV, ',');
+    var dataset = buildDataset(rows);
+    goToChatView(dataset, 'ravenstack-timesheet.csv');
+  });
+
+  fileReset.addEventListener('click', resetToUpload);
+
+  // ---------- Composer & command palette ----------
+  function renderPalette(matches){
+    paletteMatches = matches;
+    paletteIndex = matches.length ? 0 : -1;
+    palette.innerHTML = matches.map(function(c, i){
+      return '<div class="palette-item' + (i === 0 ? ' active' : '') + '" data-index="' + i + '">' +
+        '<span class="cmd">/' + c.cmd + '</span><span class="desc">' + escapeHTML(c.desc) + '</span></div>';
+    }).join('');
+    palette.classList.toggle('visible', matches.length > 0);
+    Array.prototype.forEach.call(palette.querySelectorAll('.palette-item'), function(el){
+      el.addEventListener('click', function(){
+        selectPaletteItem(parseInt(el.getAttribute('data-index'), 10));
+      });
+    });
+  }
+
+  function hidePalette(){
+    palette.classList.remove('visible');
+    palette.innerHTML = '';
+    paletteMatches = [];
+    paletteIndex = -1;
+  }
+
+  function updatePaletteActive(){
+    Array.prototype.forEach.call(palette.querySelectorAll('.palette-item'), function(el, i){
+      el.classList.toggle('active', i === paletteIndex);
+    });
+  }
+
+  function selectPaletteItem(i){
+    var match = paletteMatches[i];
+    if(!match) return;
+    composerInput.value = '/' + match.cmd + ' ';
+    hidePalette();
+    composerInput.focus();
+  }
+
+  composerInput.addEventListener('input', function(){
+    var v = composerInput.value;
+    if(v.charAt(0) === '/' && v.indexOf(' ') === -1){
+      var q = v.slice(1).toLowerCase();
+      var matches = COMMANDS.filter(function(c){ return c.cmd.indexOf(q) === 0; });
+      if(matches.length) renderPalette(matches); else hidePalette();
+    } else {
+      hidePalette();
+    }
+  });
+
+  composerInput.addEventListener('keydown', function(e){
+    if(!palette.classList.contains('visible')) return;
+    if(e.key === 'ArrowDown'){
+      e.preventDefault();
+      paletteIndex = (paletteIndex + 1) % paletteMatches.length;
+      updatePaletteActive();
+    } else if(e.key === 'ArrowUp'){
+      e.preventDefault();
+      paletteIndex = (paletteIndex - 1 + paletteMatches.length) % paletteMatches.length;
+      updatePaletteActive();
+    } else if(e.key === 'Escape'){
+      hidePalette();
+    }
+  });
+
+  composerForm.addEventListener('submit', function(e){
+    e.preventDefault();
+    if(palette.classList.contains('visible') && paletteIndex > -1){
+      selectPaletteItem(paletteIndex);
+      return;
+    }
+    handleSend(composerInput.value);
+  });
+
+  Array.prototype.forEach.call(chips, function(chip){
+    chip.addEventListener('click', function(){
+      var val = chip.getAttribute('data-value');
+      if(chip.getAttribute('data-auto') === 'true'){
+        handleSend(val);
+      } else {
+        composerInput.value = val;
+        composerInput.focus();
+      }
+    });
+  });
+
+})();
+</script>
+</body>
+</html>
